@@ -14,7 +14,8 @@ from linebot.v3.messaging import (
     PushMessageRequest,
     TextMessage,
 )
-from linebot.v3.webhooks import MessageEvent, TextMessageContent
+from linebot.v3.webhooks import MessageEvent, TextMessageContent, FollowEvent
+from linebot.v3.messaging import ReplyMessageRequest
 from linebot.v3.exceptions import InvalidSignatureError
 
 # Load environment variables
@@ -111,28 +112,39 @@ async def webhook(
     return JSONResponse(content={"status": "ok"})
 
 
+@handler.add(FollowEvent)
+def handle_follow(event: FollowEvent):
+    """
+    Handle new follower event.
+
+    When a user adds this LINE Official Account as a friend,
+    reply with their user_id so they can register it in the system.
+    """
+    user_id = event.source.user_id
+
+    print(f"New follower: {user_id}")
+
+    with ApiClient(configuration) as api_client:
+        messaging_api = MessagingApi(api_client)
+        messaging_api.reply_message(
+            ReplyMessageRequest(
+                reply_token=event.reply_token,
+                messages=[TextMessage(
+                    text=f"歡迎加入！\n\n請將以下 Key 加入系統以接收通知：\n\n{user_id}"
+                )]
+            )
+        )
+
+
 @handler.add(MessageEvent, message=TextMessageContent)
 def handle_text_message(event: MessageEvent):
     """
     Handle incoming text messages from LINE users.
-
-    This is optional - implement if you want to respond to user messages.
-    Currently just logs the message.
     """
     user_id = event.source.user_id
     message_text = event.message.text
 
     print(f"Received message from {user_id}: {message_text}")
-
-    # Optional: Reply to the user
-    # with ApiClient(configuration) as api_client:
-    #     messaging_api = MessagingApi(api_client)
-    #     messaging_api.reply_message(
-    #         ReplyMessageRequest(
-    #             reply_token=event.reply_token,
-    #             messages=[TextMessage(text=f"Received: {message_text}")]
-    #         )
-    #     )
 
 
 if __name__ == "__main__":
